@@ -164,7 +164,14 @@ func (c *Client) downloadDir(remote, local string) error {
 	return nil
 }
 
-//UploadFile 上传本地文件 localFile 到sftp远程目录 remote
+// copyClose copies src to dst and always closes dst, matching downloadFile's
+// close discipline so remote SFTP handles are released after UploadFile (#1).
+func copyClose(dst io.WriteCloser, src io.Reader) (int64, error) {
+	defer dst.Close()
+	return io.Copy(dst, src)
+}
+
+// UploadFile 上传本地文件 localFile 到sftp远程目录 remote
 func (c *Client) UploadFile(localFile, remote string) error {
 	// localFile = strings.TrimSuffix(localFile, "/")
 	// localFile = filepath.ToSlash(localFile)
@@ -212,7 +219,7 @@ func (c *Client) UploadFile(localFile, remote string) error {
 		return err
 	}
 
-	_, err = io.Copy(r, l)
+	_, err = copyClose(r, l)
 	return err
 }
 
@@ -316,7 +323,7 @@ func (c *Client) ReadAll(filepath string) ([]byte, error) {
 	return ioutil.ReadAll(file)
 }
 
-//FileExist 文件是否存在
+// FileExist 文件是否存在
 func (c *Client) FileExist(filepath string) (bool, error) {
 	if _, err := c.SFTPClient.Stat(filepath); err != nil {
 		return false, err
@@ -346,13 +353,13 @@ func (c *Client) RemoveDir(remoteDir string) error {
 	return nil
 }
 
-//RemoveAll 递归删除目录，文件
+// RemoveAll 递归删除目录，文件
 func (c *Client) RemoveAll(remoteDir string) error {
 	c.RemoveDir(remoteDir)
 	return nil
 }
 
-//MkdirAll 创建目录，递归
+// MkdirAll 创建目录，递归
 func (c *Client) MkdirAll(dirpath string) error {
 
 	parentDir := filepath.ToSlash(filepath.Dir(dirpath))
@@ -393,7 +400,7 @@ func (c *Client) Mkdir(path string, fi os.FileInfo) error {
 	return nil
 }
 
-//IsDir 检查远程是否是个目录
+// IsDir 检查远程是否是个目录
 func (c *Client) IsDir(path string) bool {
 	// 检查远程是文件还是目录
 	info, err := c.SFTPClient.Stat(path)
@@ -403,7 +410,7 @@ func (c *Client) IsDir(path string) bool {
 	return false
 }
 
-//Size 获取文件大小
+// Size 获取文件大小
 func (c *Client) Size(path string) int64 {
 	info, err := c.SFTPClient.Stat(path)
 	if err != nil {
@@ -412,7 +419,7 @@ func (c *Client) Size(path string) int64 {
 	return info.Size()
 }
 
-//IsFile 检查远程是否是个文件
+// IsFile 检查远程是否是个文件
 func (c *Client) IsFile(path string) bool {
 	info, err := c.SFTPClient.Stat(path)
 	if err == nil && !info.IsDir() {
@@ -421,20 +428,20 @@ func (c *Client) IsFile(path string) bool {
 	return false
 }
 
-//IsNotExist 检查远程是文件是否不存在
+// IsNotExist 检查远程是文件是否不存在
 func (c *Client) IsNotExist(path string) bool {
 	_, err := c.SFTPClient.Stat(path)
 	return err != nil
 }
 
-//IsExist 检查远程是文件是否存在
+// IsExist 检查远程是文件是否存在
 func (c *Client) IsExist(path string) bool {
 
 	_, err := c.SFTPClient.Stat(path)
 	return err == nil
 }
 
-//Md5File 检查远程是文件是否存在
+// Md5File 检查远程是文件是否存在
 func (c *Client) Md5File(path string) string {
 	if c.IsNotExist(path) {
 		return ""
